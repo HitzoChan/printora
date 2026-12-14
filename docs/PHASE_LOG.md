@@ -1,0 +1,313 @@
+# Phase Log
+
+## Phase 0 — Discovery, boundaries, threat model
+
+- **Date:** 2026-12-09
+- **Status:** Complete (documentation approved by user)
+- **Scope approved:** Yes — user explicitly approved the documented Phase 0 scope, boundaries, architecture, threat model, and security requirements on 2026-12-13 (subject to existing unresolved gates remaining enforced)
+- **Changes:**
+  - Inspected the repository: only `README.md` exists; no `docs/`, source, or Git repository.
+  - Defined prototype scope, roles, workflows, reservation lifecycle, print options, workload model, and capacity model.
+  - Proposed architecture, technology stack, deployment topology, and data model.
+  - Created a threat model covering document confidentiality, account takeover, cross-shop access, malicious uploads, booking races, secret leakage, and storage/service exhaustion.
+  - Defined security controls and authorization boundaries.
+  - Created a privacy/retention plan for synthetic-data use.
+  - Created a phased implementation plan with acceptance criteria.
+  - Recorded assumptions, open decisions, limitations, and README inconsistencies.
+  - Researched current free-tier terms on 2026-12-09 (Supabase, Cloudflare Pages, Vercel Hobby).
+  - Incorporated the user's Phase 0 review: approvals, clarifications, and revisions to assumptions A08/A13/A14/A18, decisions D07/D09/D13/D18/D19, defaults U07/U10/U17/U18, and limitations L10.
+  - Resolved JavaScript vs TypeScript in favor of JavaScript and corrected the README Phase 1 lines.
+  - Added state-gated shop document access, exceptional audited admin access, FCM push as proposed Phase 8B, and reliable server-side hold expiry.
+  - Added `docs/decisions/0005-push-notifications.md`.
+- **Files:**
+  - `docs/ARCHITECTURE.md`
+  - `docs/DATA_MODEL.md`
+  - `docs/THREAT_MODEL.md`
+  - `docs/SECURITY_CONTROLS.md`
+  - `docs/PRIVACY_AND_RETENTION.md`
+  - `docs/IMPLEMENTATION_PLAN.md`
+  - `docs/ASSUMPTIONS_AND_DECISIONS.md`
+  - `docs/PHASE_LOG.md`
+  - `docs/decisions/0001-stack.md`
+  - `docs/decisions/0002-authorization-model.md`
+  - `docs/decisions/0003-document-handling.md`
+  - `docs/decisions/0004-capacity-and-holds.md`
+  - `docs/decisions/0005-push-notifications.md`
+  - `README.md` (JavaScript/JSX and notification wording only)
+  - `SECURITY.md`
+- **Tests/checks:**
+  - Documentation review only.
+  - Internal reference check: all referenced documentation paths exist.
+  - No application code, scaffold, dependency install, migration, test, build, or deployment was run.
+  - Free-tier terms were checked via provider pages on 2026-12-09; re-verify at deployment and before Phase 8B.
+- **Security review:**
+  - Threat model and controls documented in `docs/THREAT_MODEL.md` and `docs/SECURITY_CONTROLS.md`.
+  - High-priority risks: document confidentiality/cross-tenant access, secret leakage, reservation/capacity integrity, upload abuse, privilege escalation, signed URL/log leakage, free-tier availability, and push credential/payload risks.
+  - No application features or sensitive data introduced.
+- **Known issues / limitations:**
+  - Free-tier Supabase has no automatic backups, 1-day logs, and pauses after 7 days idle.
+  - No malware scanner is selected; normal uploads must remain disabled or synthetic-only until Phase 6.
+  - Hosting is tentative; Cloudflare Pages terms must be rechecked.
+  - `awaiting_capacity` is an additional lifecycle state beyond the README's main path.
+  - FCM is architecture-approved only; terms, quotas, support, and security review are pending Phase 8B.
+  - Audit logs are not tamper-proof against privileged database actors.
+- **Decisions:**
+  - See `docs/ASSUMPTIONS_AND_DECISIONS.md` and the five ADRs.
+  - Approved: React JSX + Vite + Supabase; RLS + DB-derived roles; separate admin table; private document bucket; one PDF per reservation; capacity hold at `ready_for_review` with 15-minute TTL and reliable expiry; optional FCM push in a later phase.
+- **User approval to proceed:** Approved (2026-12-13) — Phase 0 approved; Phase 1 explicitly authorized for scaffold/quality baseline only
+
+---
+
+## Phase 1 — Project scaffold and quality baseline
+
+- **Date:** 2026-12-13
+- **Status:** Complete (user-approved based on reported local verification; remote GitHub Actions CI not yet executed)
+- **Scope approved:** Yes (Phase 1 only, explicitly authorized by user; plan approved with "no react-router-dom")
+- **Changes:**
+  - Created a minimal Vite + React (JavaScript/JSX) scaffold with an accessible responsive shell and static placeholder routes (no router library).
+  - Added ESLint (flat config), Prettier, Vitest + React Testing Library, and a smoke test.
+  - Added `.env.example` with public `VITE_*` placeholders only; added safe public env reader (`src/lib/env.js`) with no Supabase client and no network calls.
+  - Added GitHub Actions CI workflow (lint, format check, test, build, dependency audit, secret scan) with least-privilege permissions and actions pinned to full commit SHAs.
+  - Added `.gitignore` and package lockfile (generated).
+  - Final verification pass (Phase 1 only): confirmed action SHAs/runtimes, upgraded Gitleaks action from v2.3.9 (node20) to v3.0.0 (node24) for current runner compatibility, re-ran local checks.
+  - Did not initialize Git or create commits (per user instruction).
+  - No auth, database, reservation, upload, capacity, admin, or notification features implemented.
+- **Files:**
+  - `.gitignore`
+  - `.env.example`
+  - `.prettierignore`
+  - `package.json`
+  - `package-lock.json`
+  - `index.html`
+  - `vite.config.js`
+  - `vitest.config.js`
+  - `eslint.config.js`
+  - `prettier.config.js`
+  - `public/favicon.svg`
+  - `src/main.jsx`
+  - `src/app/App.jsx`
+  - `src/components/Layout.jsx`
+  - `src/lib/env.js`
+  - `src/styles/index.css`
+  - `tests/setup.js`
+  - `tests/unit/smoke.test.jsx`
+  - `.github/workflows/ci.yml`
+  - `docs/PHASE_LOG.md` (this entry)
+- **Tests/checks:**
+  - `node --version` → `v24.18.0` (pass; environment)
+  - `npm --version` → `11.16.0` (pass; environment)
+  - `npm install` → pass (lockfile created; initial install reported 2 vulnerabilities: 1 low, 1 high in vite/esbuild transitive deps)
+  - `npm audit --audit-level=high` (initial) → **FAIL (exit 1)** (high: Vite 7.3.1 advisories; low: esbuild Windows dev-server advisory) — confirms audit step fails appropriately when high vulnerabilities are present.
+  - Remediation: updated `vite` from `7.3.1` to `7.3.8` (exact), ran `npm install`, then `npm audit fix` (updated transitive `esbuild` to patched version) → `found 0 vulnerabilities`
+  - `npm audit --audit-level=high` (final) → pass (`found 0 vulnerabilities`)
+  - `npm run format:check` (initial) → **fail** (Prettier flagged existing docs and `src/styles/index.css`; docs preserved unchanged; `.prettierignore` updated to exclude docs/guide/SECURITY.md; formatted scaffold CSS only)
+  - `npm run format` → pass (formatted `src/styles/index.css`)
+  - `npm run format:check` (final) → pass
+  - `npm run lint` → pass
+  - `npm run test` → pass (1 file, 1 test)
+  - `npm run build` → pass (Vite production build)
+  - `npm run dev -- --host 127.0.0.1 --port 5173` (smoke) → pass (Vite dev server started; stopped after confirmation)
+  - Final verification re-run after Gitleaks action upgrade: `npm run format:check` pass; `npm run lint` pass; `npm run test` pass (1/1); `npm run build` pass.
+  - CI workflow not executed locally (GitHub Actions config only); commands above mirror CI steps. **GitHub Actions has not yet been executed remotely on GitHub.**
+- **Security review:**
+  - No secrets added; `.env.example` contains placeholders only; `.gitignore` excludes `.env*` and `.env.*` except example.
+  - No Supabase service-role key, no FCM credentials, no backend credentials required for shell.
+  - No Supabase client/network calls/auth/DB/storage/reservation logic.
+  - No user-generated HTML rendering; static placeholder content only.
+  - Dependency audit remediated to 0 vulnerabilities at time of install.
+  - GitHub Actions pinned to full commit SHAs with `permissions: contents: read`: `actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1` (v7.0.1, action runtime node24), `actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce` (v7.2.0, action runtime node24), `gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e` (v3.0.0, action runtime node24).
+  - CI uses `npm ci` and Node 24 (`actions/setup-node` with `node-version: 24`).
+  - Audit step is executable (`npm audit --audit-level=high`) and was observed failing on a real high vulnerability before remediation.
+  - Secret-scan step uses real Gitleaks action (default fail-on-findings behavior); not configured with `continue-on-error`. Local dedicated secret-scan binary not run.
+  - npm 11 reported esbuild allow-scripts warning during install; esbuild binary verified working (`npx esbuild --version`).
+- **Known issues:**
+  - Repository is not a Git repository locally and no commits were created (per user instruction). CI workflow will run only after code is pushed to GitHub; **GitHub Actions remote execution remains unverified**.
+  - GitHub repository https://github.com/HitzoChan/printora exists but is currently empty (verified 2026-12-13); local Phase 1 files have not been committed/pushed.
+  - Gitleaks Action may require `GITLEAKS_LICENSE` for organization-owned repos; verify on GitHub when used in an org context.
+  - `npm audit` reflects the npm advisory database at install time; re-run before future changes/deployments.
+  - npm 11 allow-scripts warning observed for esbuild install scripts (package not yet covered by allowScripts policy); install/build/test succeeded.
+  - Dev dependency major versions are current (Vite 7 / Vitest 5 / ESLint 10) and were selected for Node 24 + React 19 compatibility; re-evaluate during upgrades.
+- **Decisions:**
+  - No `react-router-dom` (per user approval); static pathname-based placeholder rendering used for Phase 1 route placeholders only.
+  - Styling uses plain CSS (no Tailwind/UI framework) to minimize dependencies.
+  - No `@supabase/supabase-js` added in Phase 1; public env placeholders only.
+  - Prettier ignore scoped to exclude existing docs/guide/SECURITY.md to preserve documentation unchanged.
+  - Vite bumped to 7.3.8 (patch) to remediate audited high vulnerabilities.
+  - Gitleaks action upgraded to v3.0.0 (node24 runtime) during final verification pass for current GitHub-hosted runner compatibility.
+- **User approval to proceed:** Approved (2026-12-13) — User explicitly approved Phase 1 as complete based on reported local verification results and documented limitations. Phase 2 not authorized for implementation; planning only requested.
+
+---
+
+## Phase 2 — UI design system and public shop discovery
+
+- **Date:** 2026-12-14
+- **Status:** Complete — approved by user (based on reported code review and passing local checks; browser/device manual checks and remote GitHub CI remain NOT VERIFIED)
+- **Scope approved:** Yes (Phase 2 only, explicitly authorized by user with approved decisions/constraints; remediation pass also authorized)
+- **Changes:**
+  - Implemented public landing page (`/`), shop directory (`/shops`), and shop detail (`/shops/:id`) using synthetic mock data only.
+  - Added reusable accessible UI components: Button, TextField, Alert, LoadingState, EmptyState, ErrorState, Dialog.
+  - Added local-only search/filter state on shop directory (no submission, no backend calls).
+  - Added demo/mock availability display and visible demo notices; no live availability claims.
+  - Kept normal anchor navigation (no router library) and minimal pathname-based route parsing.
+  - Added responsive plain-CSS styling, visible focus styles, reduced-motion handling, and semantic/ARIA landmarks/labels.
+  - Added unit tests for landing route, shop discovery/filter/states, shop detail, and dialog keyboard close.
+  - **Remediation pass (2026-12-14, Phase 2 only):** hardened malformed percent-encoded shop ID handling in `src/app/App.jsx` (safe decode fallback to not-found) and improved dialog focus behavior in `src/components/ui/Dialog.jsx` (initial focus on dialog panel, Tab/Shift+Tab wrap including panel boundary) while preserving Escape close and focus restoration; added regression/focus-wrap tests.
+- **Files:**
+  - `src/app/App.jsx` (modified; remediation: safe malformed ID decode)
+  - `src/components/Layout.jsx` (modified)
+  - `src/styles/index.css` (modified)
+  - `tests/unit/smoke.test.jsx` (modified)
+  - `tests/setup.js` (modified for test cleanup)
+  - `src/features/shops/mockShops.js` (created)
+  - `src/features/shops/LandingPage.jsx` (created)
+  - `src/features/shops/ShopDiscoveryPage.jsx` (created)
+  - `src/features/shops/ShopList.jsx` (created)
+  - `src/features/shops/ShopDetailPage.jsx` (created)
+  - `src/components/ui/Button.jsx` (created)
+  - `src/components/ui/TextField.jsx` (created)
+  - `src/components/ui/Alert.jsx` (created)
+  - `src/components/ui/LoadingState.jsx` (created)
+  - `src/components/ui/EmptyState.jsx` (created)
+  - `src/components/ui/ErrorState.jsx` (created)
+  - `src/components/ui/Dialog.jsx` (created; remediation: focus/trap improvement)
+  - `tests/unit/shopDiscovery.test.jsx` (created)
+  - `tests/unit/shopDetail.test.jsx` (created; remediation: malformed ID regression test)
+  - `tests/unit/dialog.test.jsx` (created; remediation: Tab/Shift+Tab wrap + Escape/focus restore tests)
+  - `docs/PHASE_LOG.md` (updated)
+- **Tests/checks:**
+  - `npm run format` → pass (formatted modified files).
+  - `npm run format:check` (initial after implementation) → **FAIL** (2 test files needed formatting) → fixed with `npm run format`.
+  - `npm run lint` (initial) → **FAIL** (`Dialog.jsx` missing `Button` import) → fixed.
+  - `npm run test` (initial) → **FAIL** (2 issues: missing `Button` import impact; then test setup lacked cleanup causing multiple DOM renders; one test used overly broad text query matching footer + alert) → fixed tests/setup.
+  - `npm run format:check` (final) → pass.
+  - `npm run lint` (final) → pass.
+  - `npm run test` (final) → pass (3 files, 6 tests passed).
+  - `npm run build` (final) → pass (Vite production build).
+  - **Remediation checks (2026-12-14):** `npm run format:check` pass; `npm run lint` pass; `npm run test` pass (4 files, 9 tests passed); `npm run build` pass.
+  - Manual checks (code-level/static, not browser-executed): verified semantic landmarks/headings/labels, skip link, visible focus CSS, `prefers-reduced-motion` CSS, responsive grid/flex/breakpoint rules, dialog Escape/close button/focus-return logic in code and keyboard Escape test, and demo notices on landing/directory/detail pages. No real browser/device manual run was performed in this environment.
+  - Browser/manual checks: **NOT VERIFIED** (not performed).
+  - Source scan: no `fetch`/axios/Supabase client/localStorage/sessionStorage/indexedDB usage found in `src/`.
+- **Security review:**
+  - No backend calls, no Supabase client, no auth/reservation/upload/capacity/admin/notification code.
+  - Mock data is synthetic and clearly labeled demo/non-live; no real personal data.
+  - No user content rendered as HTML (`dangerouslySetInnerHTML` not used).
+  - No new dependencies added.
+  - No secrets/credentials added.
+- **Known issues:**
+  - Manual browser/device accessibility and responsive checks were not executed (terminal environment only); automated tests and code review covered key keyboard/ARIA cases.
+  - Dialog focus trap remains basic (focusable-element cycle + Escape + focus restore + panel initial focus) and should be browser-validated during review.
+  - GitHub Actions remote CI remains unverified (repo not pushed; no git actions taken).
+- **Decisions:**
+  - Used normal anchors and pathname parsing (no router library), per approval.
+  - Used a small demo state toggle (Ready/Loading/Error) on the directory page to make required UI states visible without backend simulation.
+  - Kept shop detail route parsing minimal (`/shops/:id`) with unknown-ID empty state.
+- **User approval to proceed:** Approved (2026-12-14) — User explicitly approved Phase 2 as complete based on reported code review and passing local checks. Outstanding NOT VERIFIED notes preserved (manual browser/device accessibility/responsive checks and remote GitHub CI). Phase 3 not authorized; separate planning proposal and explicit approval required before implementation.
+
+---
+
+## Phase Log Template
+
+```markdown
+## Phase N — Name
+- Date:
+- Status: Planned | In progress | Blocked | Complete
+- Scope approved:
+- Changes:
+- Files:
+- Tests/checks:
+- Security review:
+- Known issues:
+- Decisions:
+- User approval to proceed: Pending | Approved
+```
+
+---
+
+## Phase 3 — Supabase schema, authentication, authorization (local foundation only)
+
+- **Date:** 2026-12-14
+- **Status:** In progress — local Phase 3 foundation prepared; remote hosted-Supabase application/verification BLOCKED pending explicit project-target confirmation
+- **Scope approved:** Yes (Phase 3 implementation authorized under revised hosted-Supabase/no-Docker boundaries; remote project connection/migration apply NOT authorized)
+- **Changes:**
+  - Added `@supabase/supabase-js@2.103.0` (exact) for browser Auth/session client (public anon key only).
+  - Added Supabase browser client wrapper (`src/lib/supabaseClient.js`) that uses only `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY`; no service-role key, no DB password, no network calls when config is missing.
+  - Added minimal auth foundation: `AuthProvider` + `useAuth`, session loading/listener, sign-in, sign-out, password-reset request, recovery/password-update flow, email-verification link handling message, and `/login` route.
+  - Updated layout to show auth status and Account link; wrapped app in `AuthProvider`.
+  - Added Phase 3 SQL migration (`supabase/migrations/20261214000100_phase3_foundation.sql`) as source of truth for: extensions, `profiles` + auth.users bootstrap trigger, `platform_admins`, `shops`, `shop_members`, `shop_hours`, `capacity_slots`, `reservations`, `reservation_documents`, `reservation_status_history`, `audit_events`, `idempotency_keys`, constraints/indexes, updated_at trigger, safe `public_shops` definer view (approved safe fields only), helper functions (`is_platform_admin`, `current_account_active`, `is_shop_member`, `has_shop_role`, `is_reservation_owner`, `can_view_reservation`), minimal `update_own_profile` RPC, and deny-by-default RLS policies/grants.
+  - Added manual reviewed admin bootstrap SQL (`supabase/manual/bootstrap_platform_admin.sql`) with explicit warnings (not auto-run).
+  - Added manual RLS verification SQL script (`supabase/tests/phase3_rls_checks.sql`) for authorized dev-project execution only (transaction rollback; synthetic IDs).
+  - Small maintenance fix (disclosed): repaired pre-existing garbled ellipsis in `ShopDiscoveryPage.jsx` and made the related test match robustly (`/Loading sample shops/`) after encoding artifact caused test failure.
+- **Files:**
+  - `package.json` (modified — added `@supabase/supabase-js@2.103.0`)
+  - `package-lock.json` (modified by npm install)
+  - `src/lib/supabaseClient.js` (created)
+  - `src/features/auth/authContext.js` (created)
+  - `src/features/auth/AuthProvider.jsx` (created)
+  - `src/features/auth/useAuth.js` (created)
+  - `src/features/auth/AuthPage.jsx` (created)
+  - `src/app/App.jsx` (modified — added `/login` route)
+  - `src/components/Layout.jsx` (modified — Account link/status)
+  - `src/main.jsx` (modified — AuthProvider wrapper)
+  - `src/styles/index.css` (modified — small auth/layout styles)
+  - `tests/unit/authPage.test.jsx` (created)
+  - `tests/unit/smoke.test.jsx` (modified — wrapped with AuthProvider)
+  - `tests/unit/shopDiscovery.test.jsx` (modified — wrapped with AuthProvider; robust loading-text assertion)
+  - `tests/unit/shopDetail.test.jsx` (modified — wrapped with AuthProvider)
+  - `src/features/shops/ShopDiscoveryPage.jsx` (modified — fixed pre-existing garbled ellipsis text)
+  - `supabase/migrations/20261214000100_phase3_foundation.sql` (created)
+  - `supabase/manual/bootstrap_platform_admin.sql` (created)
+  - `supabase/tests/phase3_rls_checks.sql` (created)
+  - `docs/PHASE_LOG.md` (updated)
+- **Tests/checks:**
+  - `npm install @supabase/supabase-js@2.103.0 --save-exact` → PASS (added 13 packages; 0 vulnerabilities reported)
+  - `npm run format` → PASS
+  - `npm run format:check` → PASS
+  - `npm run lint` → PASS (after fixing react-hooks/react-refresh issues in auth files)
+  - `npm run test` → PASS (5 files, 10 tests passed)
+  - `npm run build` → PASS (Vite production build; bundle includes Supabase client)
+  - `npm audit --audit-level=high` → PASS (`found 0 vulnerabilities`)
+  - Remote Supabase migration apply (`supabase link` / `db push`) → **NOT VERIFIED / NOT PERFORMED** (no project-target confirmation; no remote connection authorized)
+  - SQL migration execution against hosted dev DB → **NOT VERIFIED / NOT PERFORMED**
+  - RLS deny/allow tests against real Supabase PostgREST/SQL roles → **NOT VERIFIED / NOT PERFORMED** (script prepared only)
+  - Cross-student/cross-shop denial on live DB → **NOT VERIFIED / NOT PERFORMED** (script prepared only)
+  - Self-promotion denial on live DB → **NOT VERIFIED / NOT PERFORMED** (script prepared only)
+  - Email verification/password reset end-to-end delivery → **NOT VERIFIED / NOT PERFORMED** (requires confirmed hosted project Auth config + test inbox)
+  - MFA enforcement for platform admins/shop owners → **NOT VERIFIED / NOT ENFORCEABLE HERE** (no hosted project config access; no privileged workflows enabled; fail-closed stance documented)
+  - Browser/manual auth flow check against real Supabase project → **NOT VERIFIED / NOT PERFORMED**
+  - GitHub Actions remote CI → **NOT VERIFIED** (no git push/remote run)
+- **Security review:**
+  - No service-role key, DB password, or secret added to frontend code, `.env.example`, or docs.
+  - Supabase client uses public anon key only; UI shows config warning when env is missing.
+  - Public registration not implemented (no sign-up flow/UI).
+  - Admin bootstrap is manual SQL only (`supabase/manual/`), not client-accessible.
+  - Migration enables RLS on all created tables; no permissive `USING (true)` policies; direct client writes revoked/denied by default.
+  - `platform_admins`, `audit_events`, and `idempotency_keys` have no client policies (deny all).
+  - Helper functions are `SECURITY DEFINER` with `SET search_path = ''` and explicit execute grants.
+  - `public_shops` view exposes approved safe columns only (no contact fields).
+  - No storage bucket, no upload/download workflow, no reservation state RPCs, no FCM/notifications.
+  - No destructive DB operations performed; no remote project connected.
+- **Known issues:**
+  - Phase 3 is not complete until migrations are applied and RLS/auth behaviors are verified on a confirmed dedicated development Supabase project.
+  - Migration SQL has not been executed against Postgres/Supabase (no Docker, no authorized remote target) — syntax/runtime compatibility is **NOT VERIFIED**.
+  - `public_shops` is a definer view for safe public listing; this is intentional but should be reviewed during remote verification.
+  - Reservation/document workflow RPCs, state machine, capacity allocation, and storage policies are intentionally deferred (Phase 4–6).
+  - MFA for privileged roles cannot be proven here; privileged operations remain absent/fail-closed and require hosted-project verification/configuration.
+  - Email verification/reset depends on Supabase Auth project settings (email confirmations, redirect URLs, SMTP/provider behavior).
+  - Existing local `dist/` and `node_modules/` directories are present in workspace (not modified by this phase except node_modules install side effects).
+- **Decisions:**
+  - Used one baseline Phase 3 migration file to keep foundations atomic and reviewable.
+  - Did not create Supabase local config (`supabase/config.toml`) or storage bucket/policies to avoid implying local Docker workflow or Phase 6 scope.
+  - Kept auth UI minimal and client-only (public anon key); no server-side privileged endpoints.
+  - Treated remote hosted Supabase application/verification as a hard stop pending explicit project-target confirmation.
+- **User approval to proceed:** Pending — explicit hosted development project target confirmation required before any remote Supabase operation; Phase 4 not authorized.
+
+### Phase 3 security remediation pass (2026-12-14, local only)
+- Scope: narrowed remediation of reported findings only; no remote Supabase connection/migration apply; no new deps; no Phase 4+.
+- Fixed: public shop-hours/capacity-slot public policies now use `public.is_shop_publicly_approved()` / `public.is_shop_publicly_bookable()` SECURITY DEFINER boolean helpers (`search_path=''`, schema-qualified, minimal grants) to avoid caller-RLS-dependent `shops` subqueries.
+- Fixed: `public_shops` definer view documented as intentional reviewed RLS bypass (approved rows + safe columns only); verification script checks projection/filter.
+- Fixed: reservation-document owner invariant enforced with `reservations(id, student_id)` unique + composite FK `reservation_documents(reservation_id,uploader_id)->reservations(id,student_id)`; negative SQL test added.
+- Fixed: revoked authenticated EXECUTE for `is_platform_admin`, `current_account_active`, `is_reservation_owner`, `can_view_reservation` (not needed by policies/client). Kept authenticated EXECUTE for `is_shop_member`/`has_shop_role` (required by RLS policies) — documented low-risk boolean ID-oracle surface.
+- Fixed: `supabase/tests/phase3_rls_checks.sql` rewritten as transaction-rolled-back PASS/FAIL script with synthetic auth.users/profiles fixtures and requested allow/deny cases (including approved/non-approved public hours/slots, revoked/inactive membership, protected tables, profile RPC, public_shops projection, owner-mismatch invariant). **Not executed.**
+- Fixed: auth recovery flow now requires Supabase `PASSWORD_RECOVERY` session event/state before password update (URL param alone insufficient); added warning and redirect-allowlist note.
+- Tests/checks after remediation: `npm run format` PASS; `npm run format:check` PASS; `npm run lint` PASS; `npm run test` PASS (5 files, 11 tests); `npm run build` PASS; `npm audit --audit-level=high` PASS (`found 0 vulnerabilities`).
+- Still NOT VERIFIED: migration execution on real Supabase/Postgres; rewritten SQL RLS script execution; live auth/recovery/MFA behavior; remote CI.
